@@ -1,0 +1,143 @@
+{
+  "name": "AI-Powered Invoice OCR & Accounting Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "filters": {
+          "q": "has:attachment filename:pdf invoice"
+        }
+      },
+      "id": "601",
+      "name": "Gmail Inbox Attachment Listener",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const binary = $input.first().binary;\nif (!binary || !binary.attachment) throw new Error('No PDF attachment');\nreturn $input.all();"
+      },
+      "id": "602",
+      "name": "PDF Attachment Filter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "prompt": "Extract invoice data from the image: vendor_name, invoice_number, date, line_items, tax, total_amount. Output JSON only."
+      },
+      "id": "603",
+      "name": "GPT-4 Vision PDF OCR Extractor",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = JSON.parse($input.first().json.text);\nif (!data.vendor_name || !data.total_amount) throw new Error('Invalid schema');\nreturn [{ json: data }];"
+      },
+      "id": "604",
+      "name": "Data Validator & Schema Checker",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "bill",
+        "operation": "create"
+      },
+      "id": "605",
+      "name": "QuickBooks Bill Creator",
+      "type": "n8n-nodes-base.quickbooks",
+      "typeVersion": 1,
+      "position": [
+        1160,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "sheetName": "Processed Invoices"
+      },
+      "id": "606",
+      "name": "Audit Log to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        1160,
+        420
+      ]
+    }
+  ],
+  "connections": {
+    "Gmail Inbox Attachment Listener": {
+      "main": [
+        [
+          {
+            "node": "PDF Attachment Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF Attachment Filter": {
+      "main": [
+        [
+          {
+            "node": "GPT-4 Vision PDF OCR Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GPT-4 Vision PDF OCR Extractor": {
+      "main": [
+        [
+          {
+            "node": "Data Validator & Schema Checker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data Validator & Schema Checker": {
+      "main": [
+        [
+          {
+            "node": "QuickBooks Bill Creator",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Audit Log to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
